@@ -580,8 +580,17 @@ cmd_gui() {
 
 cmd_logs() {
   local follow=0 n=40
-  while (( $# )); do case $1 in -f|--follow) follow=1 ;; -n) n=$2; shift ;; *) die "usage: exeter-vpn logs [-f] [-n N]" ;; esac; shift; done
+  local usage="usage: exeter-vpn logs [-f] [-n N]"
+  while (( $# )); do case $1 in
+    -f|--follow) follow=1 ;;
+    -n)
+      case ${2-} in ''|-f|--follow|-n) die "$usage" ;; esac
+      n=$2; shift ;;
+    *) die "$usage" ;;
+  esac; shift; done
   [[ -r $SERVICE_LOG ]] || die "no service log at $SERVICE_LOG"
+  # tail -n 0 exits immediately and can give the preceding grep SIGPIPE.
+  if (( ! follow )) && [[ $n =~ ^0+$ ]]; then return 0; fi
   local filter='crypted frame|IPSEC_applyEx|get_custom_tranform|EVENT_LOOP|wsm_curl_log|free_data'
   local pick='ERROR|WARN|status|connect|Connected|EAP SUCCESS|Deleted|MTU|reason'
   if (( follow )); then tail -n0 -F "$SERVICE_LOG" | grep -a --line-buffered -vE "$filter" | grep -a --line-buffered -E "$pick"
